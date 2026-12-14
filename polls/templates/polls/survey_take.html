@@ -1,0 +1,112 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ survey.title }} — Take Survey{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        {% if is_preview %}
+        <div class="alert alert-warning d-flex align-items-center gap-2">
+            <i class="bi bi-eye"></i>
+            <span><strong>Preview Mode:</strong> Responses are not recorded in preview mode.</span>
+        </div>
+        {% endif %}
+
+        <div class="card p-4 p-md-5">
+            <div class="mb-4 border-bottom pb-3">
+                <h2 class="fw-bold mb-2">{{ survey.title }}</h2>
+                {% if survey.description %}
+                <p class="text-muted mb-2">{{ survey.description }}</p>
+                {% endif %}
+                <div class="small text-muted">
+                    {% if survey.is_anonymous %}
+                    <i class="bi bi-shield-check text-success me-1"></i>Responses are anonymous
+                    {% else %}
+                    <i class="bi bi-person-badge me-1"></i>Your identity may be recorded
+                    {% endif %}
+                </div>
+            </div>
+
+            <form method="post" novalidate>
+                {% csrf_token %}
+
+                {% if not survey.is_anonymous %}
+                <div class="mb-4">
+                    <label class="form-label fw-semibold">Your Email (Optional)</label>
+                    <input type="email" name="respondent_email" class="form-control" placeholder="you@example.com" value="{{ submitted_data.respondent_email|default:'' }}">
+                    {% if errors.respondent_email %}<div class="text-danger small mt-1">{{ errors.respondent_email }}</div>{% endif %}
+                </div>
+                {% endif %}
+
+                {% for q in questions %}
+                <div class="mb-4 pb-3 border-bottom">
+                    <label class="form-label fw-semibold fs-6">
+                        {{ forloop.counter }}. {{ q.question_text }}
+                        {% if q.is_required %}<span class="text-danger">*</span>{% endif %}
+                    </label>
+                    {% if q.help_text %}
+                    <div class="form-text mb-2">{{ q.help_text }}</div>
+                    {% endif %}
+
+                    {% if q.question_type == 'mcq' %}
+                        {% for c in q.choices.all %}
+                        <div class="form-check mb-1">
+                            <input class="form-check-input" type="radio" name="question_{{ q.id }}" id="c_{{ c.id }}" value="{{ c.id }}">
+                            <label class="form-check-label" for="c_{{ c.id }}">{{ c.choice_text }}</label>
+                        </div>
+                        {% endfor %}
+
+                    {% elif q.question_type == 'checkbox' %}
+                        {% for c in q.choices.all %}
+                        <div class="form-check mb-1">
+                            <input class="form-check-input" type="checkbox" name="question_{{ q.id }}" id="c_{{ c.id }}" value="{{ c.id }}">
+                            <label class="form-check-label" for="c_{{ c.id }}">{{ c.choice_text }}</label>
+                        </div>
+                        {% endfor %}
+
+                    {% elif q.question_type == 'rating' %}
+                        <div class="d-flex flex-row-reverse justify-content-end gap-2 star-rating">
+                            {% for val in "54321" %}
+                            <input type="radio" name="question_{{ q.id }}" id="star_{{ q.id }}_{{ val }}" value="{{ val }}">
+                            <label for="star_{{ q.id }}_{{ val }}" title="{{ val }} stars"><i class="bi bi-star-fill"></i></label>
+                            {% endfor %}
+                        </div>
+
+                    {% elif q.question_type == 'scale' %}
+                        <div class="d-flex align-items-center gap-3">
+                            <span class="small text-muted">{{ q.effective_min }}</span>
+                            <input type="range" class="form-range" name="question_{{ q.id }}" min="{{ q.effective_min }}" max="{{ q.effective_max }}" value="{{ q.effective_min }}" oninput="this.nextElementSibling.value = this.value">
+                            <output class="badge bg-primary">{{ q.effective_min }}</output>
+                            <span class="small text-muted">{{ q.effective_max }}</span>
+                        </div>
+
+                    {% elif q.question_type == 'date' %}
+                        <input type="date" name="question_{{ q.id }}" class="form-control">
+
+                    {% elif q.question_type == 'email' %}
+                        <input type="email" name="question_{{ q.id }}" class="form-control" placeholder="name@example.com">
+
+                    {% else %}
+                        <textarea name="question_{{ q.id }}" rows="3" class="form-control" placeholder="Type your answer..."></textarea>
+                    {% endif %}
+
+                    {% for err_qid, err_msg in errors.items %}
+                        {% if err_qid == q.id %}
+                        <div class="text-danger small mt-1"><i class="bi bi-exclamation-circle me-1"></i>{{ err_msg }}</div>
+                        {% endif %}
+                    {% endfor %}
+                </div>
+                {% empty %}
+                <p class="text-muted">This survey has no questions yet.</p>
+                {% endfor %}
+
+                {% if not is_preview and questions %}
+                <button type="submit" class="btn btn-primary btn-lg w-100">
+                    <i class="bi bi-send me-1"></i>Submit Response
+                </button>
+                {% endif %}
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

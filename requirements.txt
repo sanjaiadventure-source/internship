@@ -1,0 +1,8 @@
+Django>=4.2,<5.2
+djangorestframework>=3.15.0
+PyMySQL>=1.1.0
+mysqlclient>=2.2.0; platform_system != "Windows"
+Pillow>=10.0.0
+reportlab>=4.0.0
+openpyxl>=3.1.0
+python-dotenv>=1.0.0

@@ -1,0 +1,190 @@
+{% extends 'base.html' %}
+
+{% block title %}Results: {{ survey.title }} — PollPulse{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h2 class="fw-bold mb-1">Real-Time Results: {{ survey.title }}</h2>
+        <div class="d-flex align-items-center gap-2 text-muted small">
+            <span class="badge bg-success-subtle text-success border border-success-subtle">
+                <i class="bi bi-broadcast me-1"></i>Live Polling Active
+            </span>
+            <span id="lastUpdated">Updated just now</span>
+        </div>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        {% if user == survey.created_by or user.is_staff %}
+        <div class="btn-group">
+            <a href="{% url 'polls:export_csv' survey.slug %}" class="btn btn-outline-dark btn-sm">CSV</a>
+            <a href="{% url 'polls:export_excel' survey.slug %}" class="btn btn-outline-success btn-sm">Excel</a>
+            <a href="{% url 'polls:export_pdf' survey.slug %}" class="btn btn-outline-danger btn-sm">PDF</a>
+        </div>
+        {% endif %}
+        <a href="{% url 'polls:survey_detail' survey.slug %}" class="btn btn-outline-secondary btn-sm">Back to Survey</a>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-3 col-6">
+        <div class="card p-3">
+            <div class="text-muted small">Total Views</div>
+            <div class="fs-3 fw-bold" id="kpiViews">{{ stats.total_views }}</div>
+        </div>
+    </div>
+    <div class="col-md-3 col-6">
+        <div class="card p-3">
+            <div class="text-muted small">Total Responses</div>
+            <div class="fs-3 fw-bold text-primary" id="kpiResponses">{{ stats.total_responses }}</div>
+        </div>
+    </div>
+    <div class="col-md-3 col-6">
+        <div class="card p-3">
+            <div class="text-muted small">Completion Rate</div>
+            <div class="fs-3 fw-bold text-success" id="kpiRate">{{ stats.completion_rate }}%</div>
+        </div>
+    </div>
+    <div class="col-md-3 col-6">
+        <div class="card p-3">
+            <div class="text-muted small">Avg Completion Time</div>
+            <div class="fs-3 fw-bold" id="kpiTime">{{ stats.average_time }}s</div>
+        </div>
+    </div>
+</div>
+
+<div class="card p-4 mb-4">
+    <h5 class="fw-bold mb-3">Responses Over Time</h5>
+    <canvas id="timelineChart" height="90"></canvas>
+</div>
+
+<div class="row g-4" id="questionsContainer">
+    {% for q in stats.questions %}
+    <div class="col-lg-6">
+        <div class="card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+                <h6 class="fw-bold mb-0">{{ forloop.counter }}. {{ q.question_text }}</h6>
+                <span class="badge bg-light text-dark border">{{ q.question_type_display }}</span>
+            </div>
+            <div class="small text-muted mb-3">
+                Total answers: <strong id="qTotal_{{ q.id }}">{{ q.total_answers }}</strong>
+                {% if q.average is not None %}
+                | Average: <strong id="qAvg_{{ q.id }}">{{ q.average }}</strong>
+                {% endif %}
+            </div>
+            {% if q.chart_type == 'text' %}
+                <ul class="list-group list-group-flush small" id="qText_{{ q.id }}">
+                    {% for sample in q.text_samples %}
+                    <li class="list-group-item px-0">{{ sample }}</li>
+                    {% empty %}
+                    <li class="list-group-item px-0 text-muted">No text responses yet.</li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <canvas id="chart_{{ q.id }}" height="180"></canvas>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const initialStats = {{ stats_json|safe }};
+const palette = ['#4f46e5', '#7c3aed', '#06b6d4', '#10b981', '#f59e0b', '#ef4444', '#ec4899', '#6366f1'];
+const chartInstances = {};
+
+function renderTimeline(timeline) {
+    const ctx = document.getElementById('timelineChart');
+    if (!ctx) return;
+    if (chartInstances.timeline) {
+        chartInstances.timeline.data.labels = timeline.labels;
+        chartInstances.timeline.data.datasets[0].data = timeline.counts;
+        chartInstances.timeline.update();
+        return;
+    }
+    chartInstances.timeline = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: timeline.labels,
+            datasets: [{
+                label: 'Completed Responses',
+                data: timeline.counts,
+                borderColor: '#4f46e5',
+                backgroundColor: 'rgba(79, 70, 229, 0.12)',
+                fill: true,
+                tension: 0.3
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+        }
+    });
+}
+
+function renderQuestionCharts(questions) {
+    questions.forEach(q => {
+        const totalEl = document.getElementById('qTotal_' + q.id);
+        if (totalEl) totalEl.textContent = q.total_answers;
+        const avgEl = document.getElementById('qAvg_' + q.id);
+        if (avgEl && q.average !== null) avgEl.textContent = q.average;
+
+        if (q.chart_type === 'text') {
+            const listEl = document.getElementById('qText_' + q.id);
+            if (listEl) {
+                listEl.innerHTML = q.text_samples.length
+                    ? q.text_samples.map(s => `<li class="list-group-item px-0">${s.replace(/</g, '&lt;')}</li>`).join('')
+                    : '<li class="list-group-item px-0 text-muted">No text responses yet.</li>';
+            }
+            return;
+        }
+
+        const ctx = document.getElementById('chart_' + q.id);
+        if (!ctx) return;
+        if (chartInstances[q.id]) {
+            chartInstances[q.id].data.labels = q.labels;
+            chartInstances[q.id].data.datasets[0].data = q.counts;
+            chartInstances[q.id].update();
+            return;
+        }
+        chartInstances[q.id] = new Chart(ctx, {
+            type: q.chart_type || 'bar',
+            data: {
+                labels: q.labels,
+                datasets: [{
+                    label: 'Responses',
+                    data: q.counts,
+                    backgroundColor: q.labels.map((_, idx) => palette[idx % palette.length]),
+                    borderRadius: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { display: q.chart_type === 'doughnut' } },
+                scales: q.chart_type === 'doughnut' ? {} : { y: { beginAtZero: true, ticks: { precision: 0 } } }
+            }
+        });
+    });
+}
+
+renderTimeline(initialStats.timeline);
+renderQuestionCharts(initialStats.questions);
+
+// Real-time polling every 5 seconds
+setInterval(async () => {
+    try {
+        const resp = await fetch("{% url 'polls:api_survey_analytics' survey.slug %}");
+        if (!resp.ok) return;
+        const data = await resp.json();
+        document.getElementById('kpiViews').textContent = data.total_views;
+        document.getElementById('kpiResponses').textContent = data.total_responses;
+        document.getElementById('kpiRate').textContent = data.completion_rate + '%';
+        document.getElementById('kpiTime').textContent = data.average_time + 's';
+        document.getElementById('lastUpdated').textContent = 'Updated ' + new Date().toLocaleTimeString();
+        renderTimeline(data.timeline);
+        renderQuestionCharts(data.questions);
+    } catch (e) {}
+}, 5000);
+</script>
+{% endblock %}

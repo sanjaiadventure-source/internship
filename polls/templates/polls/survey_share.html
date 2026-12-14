@@ -1,0 +1,67 @@
+{% extends 'base.html' %}
+
+{% block title %}Share: {{ survey.title }} — PollPulse{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold mb-0">Share &amp; Embed</h2>
+        <p class="text-muted mb-0">{{ survey.title }}</p>
+    </div>
+    <div class="d-flex gap-2">
+        <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="create_share">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-link-45deg me-1"></i>New Share Link</button>
+        </form>
+        <a href="{% url 'polls:survey_detail' survey.slug %}" class="btn btn-outline-secondary">Back</a>
+    </div>
+</div>
+
+{% for share in shares %}
+<div class="card p-4 mb-3">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <span class="badge {% if share.is_valid %}bg-success{% else %}bg-secondary{% endif %}">
+                {% if share.is_valid %}Active{% else %}Inactive{% endif %}
+            </span>
+            <small class="text-muted ms-2">Token: <code>{{ share.share_token }}</code></small>
+        </div>
+        <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="toggle_share">
+            <input type="hidden" name="share_id" value="{{ share.id }}">
+            <button type="submit" class="btn btn-sm btn-outline-secondary">
+                {% if share.is_public %}Disable{% else %}Enable{% endif %}
+            </button>
+        </form>
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label fw-semibold small">Direct Share URL</label>
+        <div class="input-group">
+            <input type="text" class="form-control" readonly value="{{ request.scheme }}://{{ request.get_host }}{% url 'polls:survey_share_take' share.share_token %}" id="url_{{ share.id }}">
+            <button class="btn btn-outline-primary" type="button" onclick="copyText('url_{{ share.id }}')">Copy</button>
+        </div>
+    </div>
+
+    <div>
+        <label class="form-label fw-semibold small">Embed HTML (&lt;iframe&gt;)</label>
+        <div class="input-group">
+            <input type="text" class="form-control font-monospace small" readonly value='<iframe src="{{ request.scheme }}://{{ request.get_host }}{% url 'polls:survey_share_take' share.share_token %}?embed=1" width="100%" height="600" frameborder="0"></iframe>' id="embed_{{ share.id }}">
+            <button class="btn btn-outline-primary" type="button" onclick="copyText('embed_{{ share.id }}')">Copy</button>
+        </div>
+    </div>
+</div>
+{% endfor %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function copyText(id) {
+    const el = document.getElementById(id);
+    el.select();
+    navigator.clipboard.writeText(el.value);
+}
+</script>
+{% endblock %}

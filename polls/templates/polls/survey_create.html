@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+
+{% block title %}{% if object %}Edit Survey{% else %}Create Survey{% endif %} — PollPulse{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card p-4">
+            <h3 class="fw-bold mb-3">{% if object %}Edit Survey{% else %}Create New Survey{% endif %}</h3>
+            <form method="post">
+                {% csrf_token %}
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Title</label>
+                    {{ form.title }}
+                    {% if form.title.errors %}<div class="text-danger small">{{ form.title.errors }}</div>{% endif %}
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Description</label>
+                    {{ form.description }}
+                </div>
+                <div class="row g-3 mb-3">
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Status</label>
+                        {{ form.status }}
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Start Date (Optional)</label>
+                        {{ form.start_date }}
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">End Date (Optional)</label>
+                        {{ form.end_date }}
+                    </div>
+                </div>
+                <div class="d-flex flex-wrap gap-4 mb-4">
+                    <div class="form-check">
+                        {{ form.is_anonymous }}
+                        <label class="form-check-label">Anonymous Responses</label>
+                    </div>
+                    <div class="form-check">
+                        {{ form.allow_multiple }}
+                        <label class="form-check-label">Allow Multiple Responses per User</label>
+                    </div>
+                </div>
+                <div class="d-flex justify-content-end gap-2">
+                    <a href="{% url 'polls:my_surveys' %}" class="btn btn-outline-secondary">Cancel</a>
+                    <button type="submit" class="btn btn-primary">
+                        {% if object %}Save Changes{% else %}Create &amp; Add Questions{% endif %}
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

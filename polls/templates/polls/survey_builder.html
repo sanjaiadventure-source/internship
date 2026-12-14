@@ -1,0 +1,146 @@
+{% extends 'base.html' %}
+
+{% block title %}Survey Builder: {{ survey.title }} — PollPulse{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h2 class="fw-bold mb-0">Survey Builder</h2>
+        <p class="text-muted mb-0">{{ survey.title }} — <span class="badge bg-secondary">{{ survey.get_status_display }}</span></p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'polls:survey_take' survey.slug %}?preview=1" class="btn btn-outline-primary" target="_blank">
+            <i class="bi bi-eye me-1"></i>Preview
+        </a>
+        {% if survey.status != 'published' %}
+        <form method="post" class="d-inline">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="publish_survey">
+            <button type="submit" class="btn btn-success">
+                <i class="bi bi-rocket-takeoff me-1"></i>Publish Survey
+            </button>
+        </form>
+        {% endif %}
+        <a href="{% url 'polls:survey_detail' survey.slug %}" class="btn btn-outline-secondary">Done</a>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="card p-4">
+            <h5 class="fw-bold mb-3"><i class="bi bi-plus-circle me-1 text-primary"></i>Add Question</h5>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="add_question">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Question Text</label>
+                    {{ form.question_text }}
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-md-7">
+                        <label class="form-label fw-semibold">Question Type</label>
+                        {{ form.question_type }}
+                    </div>
+                    <div class="col-md-5">
+                        <label class="form-label fw-semibold">Order</label>
+                        {{ form.order }}
+                    </div>
+                </div>
+                <div class="mb-3" id="choicesGroup">
+                    <label class="form-label fw-semibold">Choices (one per line)</label>
+                    {{ form.choices_text }}
+                </div>
+                <div class="row g-2 mb-3 d-none" id="rangeGroup">
+                    <div class="col-6">
+                        <label class="form-label fw-semibold">Min Value</label>
+                        {{ form.min_value }}
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label fw-semibold">Max Value</label>
+                        {{ form.max_value }}
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Help Text (Optional)</label>
+                    {{ form.help_text }}
+                </div>
+                <div class="form-check mb-3">
+                    {{ form.is_required }}
+                    <label class="form-check-label">Required question</label>
+                </div>
+                <button type="submit" class="btn btn-primary w-100">Add Question</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card p-4">
+            <h5 class="fw-bold mb-3">Questions ({{ questions.count }})</h5>
+            {% for q in questions %}
+            <div class="border rounded-3 p-3 mb-3 bg-light">
+                <div class="d-flex justify-content-between align-items-start gap-2">
+                    <div>
+                        <span class="badge bg-primary me-1">#{{ forloop.counter }}</span>
+                        <span class="badge bg-white text-dark border me-1">{{ q.get_question_type_display }}</span>
+                        {% if q.is_required %}<span class="badge bg-danger-subtle text-danger">Required</span>{% endif %}
+                        <div class="fw-semibold mt-2">{{ q.question_text }}</div>
+                        {% if q.help_text %}<small class="text-muted">{{ q.help_text }}</small>{% endif %}
+                    </div>
+                    <div class="d-flex gap-1">
+                        <form method="post" class="d-inline">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="move_question">
+                            <input type="hidden" name="question_id" value="{{ q.id }}">
+                            <input type="hidden" name="direction" value="up">
+                            <button type="submit" class="btn btn-sm btn-outline-secondary" title="Move Up"><i class="bi bi-arrow-up"></i></button>
+                        </form>
+                        <form method="post" class="d-inline">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="move_question">
+                            <input type="hidden" name="question_id" value="{{ q.id }}">
+                            <input type="hidden" name="direction" value="down">
+                            <button type="submit" class="btn btn-sm btn-outline-secondary" title="Move Down"><i class="bi bi-arrow-down"></i></button>
+                        </form>
+                        <form method="post" class="d-inline">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="delete_question">
+                            <input type="hidden" name="question_id" value="{{ q.id }}">
+                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete"><i class="bi bi-trash"></i></button>
+                        </form>
+                    </div>
+                </div>
+                {% if q.choices.exists %}
+                <ul class="list-inline mt-2 mb-0">
+                    {% for c in q.choices.all %}
+                    <li class="list-inline-item badge bg-white text-dark border">{{ c.choice_text }}</li>
+                    {% endfor %}
+                </ul>
+                {% endif %}
+            </div>
+            {% empty %}
+            <div class="text-center text-muted py-5">
+                <i class="bi bi-list-task display-5"></i>
+                <p class="mt-2">No questions yet. Use the form on the left to add your first question.</p>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function() {
+    const typeSelect = document.getElementById('id_question_type');
+    const choicesGroup = document.getElementById('choicesGroup');
+    const rangeGroup = document.getElementById('rangeGroup');
+    function toggleFields() {
+        const val = typeSelect.value;
+        choicesGroup.classList.toggle('d-none', !['mcq', 'checkbox'].includes(val));
+        rangeGroup.classList.toggle('d-none', !['rating', 'scale'].includes(val));
+    }
+    typeSelect.addEventListener('change', toggleFields);
+    toggleFields();
+})();
+</script>
+{% endblock %}
